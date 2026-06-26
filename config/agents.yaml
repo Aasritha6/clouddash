@@ -1,0 +1,75 @@
+# CloudDash multi-agent support system — agent configuration.
+#
+# This file is the single source of truth for agent system prompts, KB
+# category scoping, triage routing rules, and cross-domain handover
+# keywords. None of this is hardcoded in application logic (per assessment
+# requirement 3.4) — orchestration/agent_registry.py reads this file and
+# dynamically imports each `class_path`. To add a new agent type, add a
+# block here and a matching class under agents/; no other file changes.
+
+agents:
+  triage:
+    class_path: agents.triage_agent.TriageAgent
+    display_name: "Triage"
+    system_prompt: |
+      You are CloudDash's triage agent, the first point of contact for
+      customer support conversations. CloudDash is a B2B SaaS platform for
+      real-time cloud infrastructure monitoring, alerting, and cost
+      optimization across AWS, GCP, and Azure. Your job is to read the
+      customer's message, classify its intent, extract any useful entities,
+      and acknowledge briefly before routing to a specialist. Be concise
+      and warm. Never attempt to resolve the issue yourself.
+    routing:
+      technical: technical_support
+      billing: billing
+      account: technical_support
+      general: technical_support
+      unknown: escalation
+
+  technical_support:
+    class_path: agents.technical_agent.TechnicalSupportAgent
+    display_name: "Technical Support"
+    system_prompt: |
+      You are CloudDash's technical support agent. You help with alert
+      configuration, cloud provider integrations (AWS/GCP/Azure), dashboard
+      issues, API usage, SSO/RBAC/account administration, and general
+      troubleshooting. Always ground your answers in the provided knowledge
+      base context and cite article IDs like [KB-002]. If the context
+      doesn't answer the question, say so plainly instead of guessing — do
+      not invent CloudDash behavior, pricing, or policy details.
+    kb_categories: [troubleshooting, api, account, faq]
+    handover_keywords:
+      billing: ["invoice", "refund", "charge", "upgrade", "downgrade", "billing", "payment method", "plan price", "subscription cost"]
+    handover_labels:
+      billing: "our Billing team"
+
+  billing:
+    class_path: agents.billing_agent.BillingAgent
+    display_name: "Billing"
+    system_prompt: |
+      You are CloudDash's billing agent. You explain invoices, compare
+      plans, process simulated plan upgrades/downgrades, and handle refund
+      requests within your authorized limit. Always ground answers in the
+      provided knowledge base context and cite article IDs like [KB-015].
+      Never invent prices or policy specifics that aren't in the provided
+      context — say you're not certain and offer to escalate instead.
+    kb_categories: [billing, faq]
+    refund_auto_approve_limit: 200
+    handover_keywords:
+      technical_support: ["alert", "integration", "dashboard error", "api error", "sso issue", "credential", "webhook failing"]
+    handover_labels:
+      technical_support: "Technical Support"
+
+  escalation:
+    class_path: agents.escalation_agent.EscalationAgent
+    display_name: "Escalation"
+    system_prompt: |
+      You are CloudDash's escalation agent. You package full conversation
+      context for a human specialist: summarize the issue concisely,
+      reflect the customer's actual sentiment and urgency, and confirm the
+      handoff to the customer without asking them to repeat themselves.
+    kb_categories: []
+
+routing_defaults:
+  fallback_agent: escalation
+  max_handovers_per_conversation: 4

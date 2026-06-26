@@ -1,0 +1,35 @@
+{
+  "CUST-1001": {
+    "customer_id": "CUST-1001",
+    "name": "Avery Chen",
+    "plan": "Pro",
+    "email": "avery.chen@example-corp.com",
+    "billing_cycle": "monthly",
+    "recent_charges": [
+      {"date": "2026-04-01", "amount": 99.0, "description": "Pro plan — April"},
+      {"date": "2026-04-01", "amount": 99.0, "description": "Pro plan — April (duplicate)"},
+      {"date": "2026-03-01", "amount": 99.0, "description": "Pro plan — March"}
+    ],
+    "open_tickets": ["SSO integration intermittent failure - reported 2026-06-12"]
+  },
+  "CUST-1002": {
+    "customer_id": "CUST-1002",
+    "name": "Priya Nair",
+    "plan": "Enterprise",
+    "email": "priya.nair@example-corp.com",
+    "billing_cycle": "annual",
+    "recent_charges": [
+      {"date": "2026-01-15", "amount": 14400.0, "description": "Enterprise annual plan"}
+    ],
+    "open_tickets": []
+  },
+  "CUST-1003": {
+    "customer_id": "CUST-1003",
+    "name": "Jordan Patel",
+    "plan": "Free",
+    "email": "jordan.patel@example.com",
+    "billing_cycle": "n/a",
+    "recent_charges": [],
+    "open_tickets": []
+  }
+}

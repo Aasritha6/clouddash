@@ -1,0 +1,182 @@
+[
+  {
+    "id": "KB-001",
+    "title": "How to Configure Alert Thresholds",
+    "category": "troubleshooting",
+    "tags": ["alerts", "configuration", "thresholds"],
+    "content": "To configure alert thresholds in CloudDash: 1) Go to Monitoring > Alerts > New Alert Rule. 2) Select the metric (CPU, memory, disk, custom metric, or cost). 3) Set the threshold value and comparison operator (>, <, >=, <=). 4) Choose the evaluation window (1m, 5m, 15m, 1h). 5) Set the notification channel (email, Slack, PagerDuty, webhook). 6) Click Save. Alerts evaluate on a rolling window and fire once the condition holds for the full window, not on a single data point, to avoid noisy flapping alerts.",
+    "last_updated": "2026-03-02",
+    "applies_to": ["Free", "Pro", "Enterprise"]
+  },
+  {
+    "id": "KB-002",
+    "title": "Alerts Not Firing After Credential Rotation",
+    "category": "troubleshooting",
+    "tags": ["alerts", "aws", "credentials", "integration"],
+    "content": "If alerts stop firing shortly after you rotate or update cloud provider credentials (AWS access keys, GCP service account keys, Azure service principal secrets), the most common cause is that CloudDash's data collector is still using the cached, now-invalid credentials. Fix: 1) Go to Settings > Integrations > [Your Cloud Provider]. 2) Click 'Re-validate Credentials' to force CloudDash to re-authenticate. 3) Confirm the green 'Connected' status appears within 2 minutes. 4) Check Monitoring > Data Sources to confirm new metric data points are arriving (timestamp should be within the last 5 minutes). 5) If alerts still don't fire after data resumes, check that the alert rule itself wasn't auto-disabled — CloudDash auto-disables alert rules after 3 consecutive data collection failures as a noise-reduction measure, and they must be manually re-enabled from Monitoring > Alerts.",
+    "last_updated": "2026-04-18",
+    "applies_to": ["Pro", "Enterprise"]
+  },
+  {
+    "id": "KB-003",
+    "title": "Setting Up AWS CloudWatch Integration",
+    "category": "troubleshooting",
+    "tags": ["aws", "cloudwatch", "integration", "setup"],
+    "content": "To connect AWS CloudWatch: 1) Create an IAM role with the 'CloudWatchReadOnlyAccess' managed policy plus 'cloudwatch:GetMetricData' and 'tag:GetResources' permissions. 2) In CloudDash, go to Settings > Integrations > AWS > Add Account. 3) Paste the IAM Role ARN and external ID shown on screen (used to prevent confused-deputy attacks). 4) Select which regions to monitor. 5) Click Connect. Initial metric backfill can take up to 15 minutes for accounts with many resources.",
+    "last_updated": "2026-01-20",
+    "applies_to": ["Pro", "Enterprise"]
+  },
+  {
+    "id": "KB-004",
+    "title": "AWS CloudWatch Integration Failing",
+    "category": "troubleshooting",
+    "tags": ["aws", "cloudwatch", "integration", "error"],
+    "content": "If the AWS integration shows a red 'Failed' status: Check 1) IAM role trust policy still lists CloudDash's account ID as a trusted principal (this can be accidentally edited by IAM cleanup scripts). 2) The external ID matches exactly what is shown in Settings > Integrations > AWS — a mismatch is the single most common cause of failures. 3) AWS Organizations SCPs are not blocking 'cloudwatch:GetMetricData' for the role. 4) The role has not expired or been deleted. After fixing, click 'Re-validate Credentials'; status updates within 60 seconds. If it remains red after a valid re-validation, collect the integration's Request ID from Settings > Integrations > AWS > Diagnostics and include it when escalating.",
+    "last_updated": "2026-04-22",
+    "applies_to": ["Pro", "Enterprise"]
+  },
+  {
+    "id": "KB-005",
+    "title": "How to Reset Your API Key",
+    "category": "faq",
+    "tags": ["api", "security", "key"],
+    "content": "To reset your CloudDash API key: 1) Go to Settings > API Keys. 2) Click 'Regenerate' next to the key you want to rotate. 3) Confirm the action — this immediately invalidates the old key. 4) Copy the new key and update it in any scripts, CI pipelines, or integrations that use it. We recommend rotating keys at least every 90 days and immediately if a key may have been exposed (e.g., committed to a public repository).",
+    "last_updated": "2026-02-10",
+    "applies_to": ["Free", "Pro", "Enterprise"]
+  },
+  {
+    "id": "KB-006",
+    "title": "Supported Cloud Providers",
+    "category": "faq",
+    "tags": ["aws", "gcp", "azure", "providers"],
+    "content": "CloudDash natively supports AWS, Google Cloud Platform (GCP), and Microsoft Azure for monitoring, alerting, and cost optimization. Kubernetes clusters (EKS, GKE, AKS, or self-managed) are supported via the CloudDash Kubernetes agent on all paid plans. On-premise infrastructure can be monitored via the generic metrics ingestion API on the Enterprise plan. We do not currently have a native integration for other monitoring tools such as Datadog; if you need cross-platform alert correlation with a third-party tool, the closest supported option today is exporting CloudDash alerts via the generic webhook integration.",
+    "last_updated": "2026-05-01",
+    "applies_to": ["Free", "Pro", "Enterprise"]
+  },
+  {
+    "id": "KB-007",
+    "title": "Inviting Team Members",
+    "category": "account",
+    "tags": ["team", "invite", "users"],
+    "content": "To invite a team member: 1) Go to Settings > Team > Invite Member. 2) Enter their email and choose a role (Viewer, Editor, Admin, Billing Manager). 3) Click Send Invite. The invite link expires after 7 days. Free plan orgs are limited to 3 team members; Pro allows 25; Enterprise is unlimited. Pending invites can be revoked from Settings > Team > Pending.",
+    "last_updated": "2026-01-15",
+    "applies_to": ["Free", "Pro", "Enterprise"]
+  },
+  {
+    "id": "KB-008",
+    "title": "Setting Up SSO (Okta / Azure AD / Google Workspace)",
+    "category": "account",
+    "tags": ["sso", "saml", "okta", "azure-ad"],
+    "content": "SSO is available on Enterprise plans via SAML 2.0. Setup: 1) In your identity provider, create a new SAML application using the CloudDash metadata URL found at Settings > Security > SSO. 2) Map the email, first name, and last name attributes. 3) Copy the IdP's SSO URL, Entity ID, and X.509 certificate into CloudDash's SSO configuration page. 4) Enable 'Require SSO' once at least one admin has successfully logged in via SSO, to avoid locking yourself out. 5) Existing password-based users are automatically linked to their SSO identity by matching email address on first SSO login.",
+    "last_updated": "2026-03-28",
+    "applies_to": ["Enterprise"]
+  },
+  {
+    "id": "KB-009",
+    "title": "SSO Login Failing or Looping",
+    "category": "troubleshooting",
+    "tags": ["sso", "saml", "error", "login"],
+    "content": "If SSO login fails or redirects in a loop: 1) Confirm the SAML assertion's email attribute exactly matches (case-insensitive) the user's CloudDash account email — a common cause is the IdP sending a username instead of an email. 2) Check the X.509 certificate in CloudDash hasn't expired; IdPs commonly rotate signing certs annually without notifying downstream apps. 3) Confirm clock skew between IdP and CloudDash is under 5 minutes, since SAML assertions are time-bound. 4) Check Settings > Security > SSO > Recent Attempts for the specific SAML error code returned, which pinpoints whether the issue is on CloudDash's or the IdP's side. Most reported SSO loops in the last quarter were resolved by re-uploading a refreshed IdP signing certificate.",
+    "last_updated": "2026-05-10",
+    "applies_to": ["Enterprise"]
+  },
+  {
+    "id": "KB-010",
+    "title": "Role-Based Access Control (RBAC) Configuration",
+    "category": "account",
+    "tags": ["rbac", "roles", "permissions"],
+    "content": "CloudDash ships four built-in roles: Viewer (read-only dashboards), Editor (can create/edit alerts and dashboards), Admin (full org settings access), and Billing Manager (billing/invoices only, no infrastructure access). Enterprise plans support custom roles with granular permissions per resource type (dashboards, alerts, integrations, billing, audit logs). Configure under Settings > Team > Roles. Role changes take effect immediately and are recorded in the audit log.",
+    "last_updated": "2026-02-22",
+    "applies_to": ["Pro", "Enterprise"]
+  },
+  {
+    "id": "KB-011",
+    "title": "Audit Logs Overview",
+    "category": "account",
+    "tags": ["audit", "logs", "security", "compliance"],
+    "content": "Audit logs record every settings change, login, integration change, and billing action across your organization, including actor, timestamp, IP address, and before/after values. Available under Settings > Security > Audit Log on Pro (30-day retention) and Enterprise (1-year retention, exportable to S3/GCS via the Enterprise compliance add-on). Audit logs cannot be edited or deleted by any role, including Admin, to preserve integrity for compliance audits.",
+    "last_updated": "2026-03-11",
+    "applies_to": ["Pro", "Enterprise"]
+  },
+  {
+    "id": "KB-012",
+    "title": "Plan Comparison: Free vs Pro vs Enterprise",
+    "category": "billing",
+    "tags": ["plans", "pricing", "comparison"],
+    "content": "Free: 1 cloud account, 3 team members, 14-day metric retention, community support. Pro ($99/month per cloud account): unlimited dashboards, 25 team members, 90-day retention, alert routing to Slack/PagerDuty, email support with 24-hour SLA. Enterprise (custom pricing): unlimited cloud accounts, unlimited team members, 1-year retention, SSO/SAML, custom RBAC, dedicated Slack channel support with 4-hour SLA, and a named customer success manager. All plans bill monthly or annually (annual billing gives a 15% discount).",
+    "last_updated": "2026-04-01",
+    "applies_to": ["Free", "Pro", "Enterprise"]
+  },
+  {
+    "id": "KB-013",
+    "title": "How to Upgrade or Downgrade Your Plan",
+    "category": "billing",
+    "tags": ["upgrade", "downgrade", "plan-change"],
+    "content": "To change plans: Go to Settings > Billing > Plan. Upgrades (e.g., Pro to Enterprise) take effect immediately and are prorated for the remainder of the current billing cycle — you're charged the prorated difference on your next invoice. Downgrades take effect at the start of the next billing cycle to avoid mid-cycle loss of features you've already paid for; any usage above the new plan's limits (e.g., team members, cloud accounts) must be brought within limits before the downgrade date, or CloudDash will disable the oldest excess items automatically. Enterprise plan changes require contacting your customer success manager since pricing is custom.",
+    "last_updated": "2026-03-19",
+    "applies_to": ["Free", "Pro", "Enterprise"]
+  },
+  {
+    "id": "KB-014",
+    "title": "Understanding Your Invoice",
+    "category": "billing",
+    "tags": ["invoice", "billing", "charges"],
+    "content": "Each invoice line item includes: the plan base fee, per-cloud-account overage charges (if monitoring more accounts than your plan's included quota), and any add-ons (compliance export, extra retention). Invoices are generated on your billing anniversary date and are available under Settings > Billing > Invoices as downloadable PDFs. Taxes (VAT/GST/sales tax) are calculated based on the billing address on file. If a charge looks incorrect, the invoice detail view breaks down exactly which cloud accounts and add-ons were billed for that period.",
+    "last_updated": "2026-02-28",
+    "applies_to": ["Pro", "Enterprise"]
+  },
+  {
+    "id": "KB-015",
+    "title": "Refund Policy",
+    "category": "billing",
+    "tags": ["refund", "policy", "billing-dispute"],
+    "content": "CloudDash issues refunds for: (a) verified duplicate charges, (b) service outages exceeding our published SLA where a credit was not already applied automatically, and (c) cancellations within 7 days of a new annual plan purchase ('cooling-off' refund, prorated). Standard support agents can approve refunds up to $200 per incident after verifying the charge in the billing system. Refund requests above $200, disputes involving suspected fraud, or requests explicitly asking for a manager/supervisor must be escalated to a human billing specialist. Approved refunds are issued to the original payment method within 5-10 business days.",
+    "last_updated": "2026-04-30",
+    "applies_to": ["Free", "Pro", "Enterprise"]
+  },
+  {
+    "id": "KB-016",
+    "title": "Payment Failure Troubleshooting",
+    "category": "billing",
+    "tags": ["payment", "card-declined", "failure"],
+    "content": "If a payment fails: CloudDash retries the charge 3 times over 7 days. You'll receive an email after each failed attempt. Common causes: expired card, insufficient funds, bank fraud-block on the merchant category, or an outdated billing ZIP code mismatch. Update your payment method under Settings > Billing > Payment Methods. After 3 failed retries, the account enters a 7-day grace period with full feature access, after which non-Enterprise accounts are downgraded to Free until payment succeeds. Enterprise accounts are not auto-downgraded; a customer success manager will reach out instead.",
+    "last_updated": "2026-03-05",
+    "applies_to": ["Free", "Pro", "Enterprise"]
+  },
+  {
+    "id": "KB-017",
+    "title": "Dashboard Loading Slowly",
+    "category": "troubleshooting",
+    "tags": ["performance", "dashboard", "slow"],
+    "content": "Slow dashboard loads are usually caused by one of: 1) Too many widgets querying raw (non-aggregated) high-cardinality metrics over a long time range — switch the time range selector to a coarser resolution (1h or 1d rollups) for ranges over 7 days. 2) Browser extensions interfering with WebSocket connections used for live updates — try an incognito window to rule this out. 3) A large number of cloud accounts in one dashboard — consider splitting into per-account dashboards. If load times exceed 10 seconds even on a default dashboard with a 24-hour range, check Settings > Status for any active CloudDash platform incident.",
+    "last_updated": "2026-04-08",
+    "applies_to": ["Free", "Pro", "Enterprise"]
+  },
+  {
+    "id": "KB-018",
+    "title": "API Rate Limits",
+    "category": "api",
+    "tags": ["api", "rate-limit", "throttling"],
+    "content": "CloudDash REST API rate limits: Free — 60 requests/minute; Pro — 600 requests/minute; Enterprise — 6,000 requests/minute, with custom limits available on request. Limits are per API key and apply per-endpoint-group (read endpoints and write endpoints are tracked separately). Exceeding the limit returns HTTP 429 with a `Retry-After` header in seconds. Bursts up to 2x the steady-state limit are allowed for up to 10 seconds. We recommend exponential backoff starting at the `Retry-After` value.",
+    "last_updated": "2026-01-30",
+    "applies_to": ["Free", "Pro", "Enterprise"]
+  },
+  {
+    "id": "KB-019",
+    "title": "Webhook Configuration",
+    "category": "api",
+    "tags": ["webhook", "notifications", "integration"],
+    "content": "To configure outbound webhooks: Go to Settings > Integrations > Webhooks > Add Endpoint. Provide a target URL (must be HTTPS); CloudDash will POST a JSON payload containing event type, timestamp, and event data on alert fire/resolve, integration status changes, and billing events. Each payload is signed with an HMAC-SHA256 signature in the `X-CloudDash-Signature` header, computed using your webhook signing secret (shown once at creation) so you can verify authenticity. Failed deliveries (non-2xx response) are retried with exponential backoff for up to 24 hours, then marked as failed and viewable in the webhook delivery log.",
+    "last_updated": "2026-02-14",
+    "applies_to": ["Pro", "Enterprise"]
+  },
+  {
+    "id": "KB-020",
+    "title": "Python and Node.js SDK Usage",
+    "category": "api",
+    "tags": ["sdk", "python", "node", "api"],
+    "content": "Official SDKs are available for Python (`pip install clouddash-sdk`) and Node.js (`npm install @clouddash/sdk`). Both wrap the REST API with typed clients, automatic retry/backoff on 429 and 5xx responses, and pagination helpers. Authenticate by passing your API key to the client constructor (`Client(api_key=...)` in Python, `new Client({apiKey})` in Node). The SDKs are open source; community SDKs for Go and Ruby exist but are not officially maintained by CloudDash.",
+    "last_updated": "2026-01-05",
+    "applies_to": ["Free", "Pro", "Enterprise"]
+  }
+]
