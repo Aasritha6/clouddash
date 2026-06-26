@@ -6,10 +6,8 @@ mock fallback so the whole system — including ChromaDB ingestion, retrieval,
 and the test suite — still runs end to end with zero API keys and zero
 network access.
 
-Primary provider: **Gemini embeddings via LangChain**
-(`GoogleGenerativeAIEmbeddings` from `langchain-google-genai`), matching the
-existing `GeminiLLMClient` so the system has one LLM provider and one
-integration layer (LangChain), not a mix of raw-SDK and LangChain calls.
+Primary provider: **None**. Grok API (xAI) does not currently have a widely used
+embedding model in LangChain. So we rely on `MockEmbeddingClient` exclusively.
 
 Fallback: `MockEmbeddingClient`, a deterministic hashing-based embedding
 (bag-of-words hashed into a fixed-size vector, L2-normalized). It is NOT a
@@ -51,46 +49,7 @@ class EmbeddingClient(ABC):
         return self.embed([text])[0]
 
 
-class GeminiEmbeddingClient(EmbeddingClient):
-    """Wraps LangChain's `GoogleGenerativeAIEmbeddings` (`gemini-embedding-001`).
 
-    Requires `GEMINI_API_KEY` in the environment (same variable as
-    `GeminiLLMClient` — one provider, one key). Model is overridable via
-    `GEMINI_EMBEDDING_MODEL`. Routed through LangChain so `ChromaVectorStore`
-    only ever depends on `EmbeddingClient.embed`, not on a provider SDK —
-    consistent with how `GeminiLLMClient` wraps `ChatGoogleGenerativeAI`
-    (see llm/client.py) rather than the bare SDK.
-    """
-
-    def __init__(self, model: Optional[str] = None, output_dim: int = 768):
-        try:
-            from langchain_google_genai import GoogleGenerativeAIEmbeddings
-        except ImportError as exc:  # pragma: no cover - exercised only without the dep installed
-            raise RuntimeError(
-                "langchain-google-genai is not installed. Run "
-                "`pip install langchain-google-genai` or unset GEMINI_API_KEY "
-                "to fall back to MockEmbeddingClient."
-            ) from exc
-
-        api_key = os.getenv("GEMINI_API_KEY")
-        if not api_key:
-            raise RuntimeError("GEMINI_API_KEY is not set.")
-
-        self.model = model or os.getenv("GEMINI_EMBEDDING_MODEL", "models/gemini-embedding-001")
-        self._dim = output_dim
-        self._embeddings = GoogleGenerativeAIEmbeddings(
-            model=self.model, google_api_key=api_key, output_dimensionality=output_dim
-        )
-
-    @property
-    def dimension(self) -> int:
-        return self._dim
-
-    def embed(self, texts: list[str]) -> list[list[float]]:
-        return self._embeddings.embed_documents(texts)
-
-    def embed_one(self, text: str) -> list[float]:
-        return self._embeddings.embed_query(text)
 
 
 class MockEmbeddingClient(EmbeddingClient):
@@ -142,16 +101,5 @@ class MockEmbeddingClient(EmbeddingClient):
 
 
 def get_embedding_client() -> EmbeddingClient:
-    """Factory: real Gemini embeddings if a key is configured, mock otherwise.
-
-    Mirrors `llm.client.get_llm_client()` exactly, including the
-    fall-back-rather-than-crash behavior if the key is set but the SDK call
-    fails for some other reason (bad key, network blocked, etc.) — a take-
-    home demo should still run.
-    """
-    if os.getenv("GEMINI_API_KEY"):
-        try:
-            return GeminiEmbeddingClient()
-        except Exception as exc:  # noqa: BLE001 - fall back rather than crash the app
-            logger.warning("Falling back to MockEmbeddingClient: %s", exc)
+    """Factory: Returns MockEmbeddingClient for now since we are using Grok."""
     return MockEmbeddingClient()

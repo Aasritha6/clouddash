@@ -4,12 +4,12 @@ The system is built against a single small interface (`LLMClient.complete`)
 so the provider is a swappable implementation detail of the orchestration
 layer, not something baked into agent logic.
 
-Primary provider: **Google Gemini via LangChain** (`ChatGoogleGenerativeAI`
-from `langchain-google-genai`), used when `GEMINI_API_KEY` is set. Routed
-through LangChain rather than the bare `google-genai` SDK so prompts are
+Primary provider: **Grok via LangChain** (`ChatOpenAI`
+from `langchain-openai`), used when `XAI_API_KEY` is set. Routed
+through LangChain rather than the bare SDK so prompts are
 real LangChain `PromptTemplate`s (see `agents/base_agent.py`'s
 `generate_grounded_reply`) and the model object is a standard
-`BaseChatModel` — swappable for `ChatOpenAI`/`ChatAnthropic`/etc. by
+`BaseChatModel` — swappable for `ChatAnthropic`/etc. by
 changing only this file, since every other module depends on `LLMClient`,
 not on LangChain types directly.
 
@@ -17,8 +17,8 @@ Fallback: `MockLLMClient`, a deterministic, template/keyword-based stand-in.
 It lets the entire system — agents, routing, RAG, handover, guardrails,
 tests, the CLI demo — run end to end with zero API keys and zero network
 access. This matters for grading/CI reproducibility and for environments
-where outbound calls to generativelanguage.googleapis.com are blocked.
-Swap in `GeminiLLMClient` (or another `LLMClient`) for production use; no
+where outbound calls to api.x.ai are blocked.
+Swap in `GrokLLMClient` (or another `LLMClient`) for production use; no
 other module needs to change.
 """
 from __future__ import annotations
@@ -38,35 +38,33 @@ class LLMClient(ABC):
         """Return the model's text completion for `prompt` under `system`."""
 
 
-class GeminiLLMClient(LLMClient):
-    """Wraps LangChain's `ChatGoogleGenerativeAI`.
+class GrokLLMClient(LLMClient):
+    """Wraps LangChain's `ChatOpenAI` pointing to xAI's API.
 
-    Requires `GEMINI_API_KEY` in the environment. Model defaults to
-    `gemini-2.5-flash` (fast/cheap, good fit for a support-routing workload)
-    but is overridable via `GEMINI_MODEL` so it's easy to point at whatever
-    current Gemini model the deployer has access to.
+    Requires `XAI_API_KEY` in the environment. Model defaults to
+    `grok-beta` but is overridable via `GROK_MODEL`.
     """
 
     def __init__(self, model: Optional[str] = None):
         try:
             from langchain_core.messages import HumanMessage, SystemMessage
-            from langchain_google_genai import ChatGoogleGenerativeAI
+            from langchain_openai import ChatOpenAI
         except ImportError as exc:  # pragma: no cover - exercised only without the dep installed
             raise RuntimeError(
-                "langchain-google-genai is not installed. Run "
-                "`pip install langchain-google-genai langchain-core` "
-                "or unset GEMINI_API_KEY to fall back to MockLLMClient."
+                "langchain-openai is not installed. Run "
+                "`pip install langchain-openai langchain-core` "
+                "or unset XAI_API_KEY to fall back to MockLLMClient."
             ) from exc
 
-        api_key = os.getenv("GEMINI_API_KEY")
+        api_key = os.getenv("XAI_API_KEY")
         if not api_key:
-            raise RuntimeError("GEMINI_API_KEY is not set.")
+            raise RuntimeError("XAI_API_KEY is not set.")
 
         self._SystemMessage = SystemMessage
         self._HumanMessage = HumanMessage
-        self.model_name = model or os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
-        self._model = ChatGoogleGenerativeAI(
-            model=self.model_name, google_api_key=api_key, temperature=0.2
+        self.model_name = model or os.getenv("GROK_MODEL", "grok-beta")
+        self._model = ChatOpenAI(
+            model=self.model_name, api_key=api_key, base_url="https://api.x.ai/v1", temperature=0.2
         )
 
     def complete(self, system: str, prompt: str, max_tokens: int = 600) -> str:
@@ -74,7 +72,7 @@ class GeminiLLMClient(LLMClient):
         # since prompt tasks here range from 10-token classification labels to
         # 400-token grounded replies — bind() returns a per-call-configured
         # runnable without mutating the shared chat model instance.
-        bound = self._model.bind(max_output_tokens=max_tokens)
+        bound = self._model.bind(max_tokens=max_tokens)
         messages = [self._SystemMessage(content=system), self._HumanMessage(content=prompt)]
         response = bound.invoke(messages)
         return (response.content or "").strip()
@@ -271,10 +269,10 @@ class MockLLMClient(LLMClient):
 
 
 def get_llm_client() -> LLMClient:
-    """Factory: real Gemini client if a key is configured, mock otherwise."""
-    if os.getenv("GEMINI_API_KEY"):
+    """Factory: real Grok client if a key is configured, mock otherwise."""
+    if os.getenv("XAI_API_KEY"):
         try:
-            return GeminiLLMClient()
+            return GrokLLMClient()
         except Exception as exc:  # noqa: BLE001 - fall back rather than crash the app
             logger.warning("Falling back to MockLLMClient: %s", exc)
     return MockLLMClient()
