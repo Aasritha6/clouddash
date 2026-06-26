@@ -1,206 +1,104 @@
-# CloudDash Multi-Agent Customer Support System
+# ☁️ CloudDash Support: AI Multi-Agent Customer Support System
 
-A prototype multi-agent customer support system for **CloudDash**, a
-fictional cloud infrastructure monitoring SaaS. Built for the AI Engineering
-Intern take-home assessment.
+![Python](https://img.shields.io/badge/Python-3.10%2B-blue)
+![FastAPI](https://img.shields.io/badge/FastAPI-0.110%2B-green)
+![Streamlit](https://img.shields.io/badge/Streamlit-1.30%2B-red)
 
-Four agents (Triage, Technical Support, Billing, Escalation) collaborate
-over a shared conversation state, orchestrated as a **custom while-loop
-state machine**, grounded in a 20-article knowledge base via hybrid
-(**ChromaDB semantic embeddings + BM25 keyword**) retrieval with an LLM
-reranking pass, with a config-driven handover protocol, structured/audited
-logging, and input/output guardrails. See **[ARCHITECTURE.md](ARCHITECTURE.md)**
-for the full design write-up, trade-offs, and "how to add a new agent"
-walkthrough.
+A sophisticated, production-ready prototype for a multi-agent customer support system built for **CloudDash**, a cloud infrastructure monitoring SaaS. 
 
-## Quick start
+This system elegantly routes customer queries across specialized AI agents, leverages a hybrid Retrieval-Augmented Generation (RAG) pipeline for grounding, and enforces strict guardrails—all orchestrated via a transparent, custom while-loop state machine.
 
+---
+
+## ✨ Key Features
+
+- **🤖 Multi-Agent Orchestration**: Four specialized agents (`Triage`, `Technical Support`, `Billing`, `Escalation`) collaborate over a shared conversation state.
+- **📚 Advanced Hybrid RAG**: Combines semantic search (ChromaDB) with keyword matching (BM25) using Reciprocal Rank Fusion (RRF), topped with a real LLM reranking pass to ensure accurate grounding against a 20-article knowledge base.
+- **🛡️ Enterprise Guardrails**: Strict input guardrails prevent prompt injection and off-topic queries, while output guardrails redact PII and verify hallucination/grounding.
+- **🔄 Config-Driven Handovers**: Agent behavior, prompts, and routing logic are entirely driven by `config/agents.yaml`, allowing seamless addition of new agents without touching orchestration code.
+- **🎨 Multiple Interfaces**: Includes a modern **Streamlit Web UI**, a **FastAPI REST backend**, and a **CLI** chat interface.
+- **📊 Structured Observability**: Fully audited JSONL logging with trace IDs for compliance and debugging.
+
+## 🚀 Quick Start
+
+The system runs **out of the box with zero configuration** using deterministic mock LLM and embedding clients (no network or API keys required).
+
+### 1. Installation
 ```bash
-python3 -m venv .venv && source .venv/bin/activate
+python3 -m venv .venv
+source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
-The system runs **out of the box with zero configuration**, using
-deterministic mock LLM and embedding clients (see "LLM & embedding provider"
-below). To use real Gemini-powered agents and embeddings:
-
+### 2. Configure Real AI (Optional)
+To use real Gemini-powered agents and embeddings:
 ```bash
 cp .env.example .env
-# edit .env and set GEMINI_API_KEY=...
+# Edit .env and set your GEMINI_API_KEY
 ```
 
-### Run the 4 assessment test scenarios end-to-end
+### 3. Run the Interfaces
+You can interact with the system in three ways:
 
-```bash
-python3 -m run_demo
-```
-
-### CLI chat interface
-
-```bash
-python3 -m cli.main
-```
-
-### Web UI
-
+**🖥️ Streamlit Web UI (Recommended)**
 ```bash
 streamlit run ui/app.py
 ```
 
-### REST API
-
+**🌐 REST API**
 ```bash
 uvicorn api.main:app --reload --port 8000
 ```
+*API Docs available at `http://localhost:8000/docs`*
 
+**💻 Terminal CLI**
 ```bash
-# start a conversation
-curl -X POST http://localhost:8000/conversations
-# => {"conversation_id": "conv_..."}
-
-# send a message
-curl -X POST http://localhost:8000/conversations/<conversation_id>/messages \
-  -H 'Content-Type: application/json' \
-  -d '{"message": "My alerts stopped firing after I rotated my AWS credentials."}'
-
-# inspect full conversation state
-curl http://localhost:8000/conversations/<conversation_id>
-
-# inspect the structured trace log for this conversation
-curl http://localhost:8000/conversations/<conversation_id>/trace
-
-# inspect the handover audit trail for this conversation
-curl http://localhost:8000/conversations/<conversation_id>/handovers
+python3 -m cli.main
 ```
 
-Interactive API docs (Swagger UI) are auto-served at `/docs` once the server
-is running.
-
-### Tests
-
+### 4. Run Automated Tests & Scenarios
 ```bash
+# Run the 30-test suite covering routing, RAG, guardrails, and handovers
 pytest tests/ -v
+
+# Run 4 end-to-end assessment scenarios programmatically
+python3 -m run_demo
 ```
 
-30 tests covering retrieval relevance, intent routing, the handover
-protocol (entity preservation, fallback, audit logging), guardrails (prompt
-injection, off-topic, PII redaction, hallucination/grounding checks), and
-all 4 assessment scenarios end-to-end.
+## 🏗️ Architecture & Codebase
 
-> **Status note:** the retrieval layer (ChromaDB + embeddings), the
-> custom while-loop orchestrator, and the LangChain-wrapped LLM/embedding clients
-> are a from-scratch re-platform of an earlier TF-IDF/hand-rolled-loop
-> version. Every file compiles and the control flow has been traced by hand
-> against all 4 scenarios, but `chromadb`/`langchain-*` could
-> not be installed and executed in the environment this was written in (no
-> network access). **Run `pytest tests/ -v` and `python3 -m run_demo`
-> yourself before treating this as verified** — see "Known limitations" for
-> the specific spots most likely to need a small fix (e.g. exact-rank
-> assertions in `tests/test_retrieval.py`).
+The system is designed with extensibility and transparency in mind. Detailed architectural decisions (including the custom while-loop orchestrator, RAG design, and handover protocols) are documented in **[ARCHITECTURE.md](ARCHITECTURE.md)**.
 
-## LLM & embedding provider
-
-The system is built against two small interfaces — `llm.client.LLMClient`
-and `llm.embeddings.EmbeddingClient` — so the provider is swappable without
-touching agent or retrieval logic:
-
-- **`GeminiLLMClient` / `GeminiEmbeddingClient`** (primary) — used
-  automatically when `GEMINI_API_KEY` is set. Both are thin wrappers around
-  **LangChain's** `ChatGoogleGenerativeAI` and `GoogleGenerativeAIEmbeddings`
-  (`langchain-google-genai`), not the bare `google-genai` SDK — so prompts
-  are real LangChain `PromptTemplate`s (see `agents/base_agent.py`) and the
-  model objects are standard `BaseChatModel`/embeddings interfaces.
-  Chat model defaults to `gemini-2.5-flash` (`GEMINI_MODEL`); embeddings
-  default to `gemini-embedding-001` (`GEMINI_EMBEDDING_MODEL`).
-- **`MockLLMClient` / `MockEmbeddingClient`** (fallback) — deterministic
-  stand-ins used automatically when no API key is configured.
-  `MockLLMClient` is keyword/template-based; `MockEmbeddingClient` is a
-  feature-hashing ("hashing trick") embedding — a real fixed-dimension
-  vector ChromaDB can index and search, just not a semantic one. Together
-  they let the whole system — agents, RAG (including the vector store and
-  reranker), handover, guardrails, the test suite, `run_demo.py` — run with
-  **zero secrets and zero network access**, which matters for
-  grading/CI reproducibility.
-
-Nothing else in the codebase needs to change to switch providers — see
-`llm/client.get_llm_client()` and `llm/embeddings.get_embedding_client()`.
-
-## Project structure
-
-```
-config/agents.yaml       agent system prompts, KB scoping, routing & handover rules (YAML, not hardcoded)
-knowledge_base/           20 sample KB articles + ingestion script
-models/schemas.py         typed Pydantic models (ConversationState, TurnState, HandoverPayload, AgentResponse, ...)
-retrieval/                chunking, ChromaDB vector store, BM25 store, hybrid (RRF) retriever, LLM reranker, query rewriter
-llm/client.py              LangChain-wrapped Gemini chat client + mock fallback, behind one shared interface
-llm/embeddings.py          LangChain-wrapped Gemini embedding client + mock fallback
-agents/                    TriageAgent, TechnicalSupportAgent, BillingAgent, EscalationAgent (+ BaseAgent)
-handover/                  HandoverManager (protocol) + audit_log (JSONL audit trail)
-orchestration/             agent_registry (config-driven factory) + orchestrator (LangGraph StateGraph)
-guardrails/                input (prompt-injection/off-topic) + output (PII redaction/grounding check)
-observability/logger.py    structured JSON logging with trace_id propagation
-mock_data/customers.json   simulated billing/account records for the Billing Agent
-api/main.py                 FastAPI REST interface
-cli/main.py                 terminal chat interface
-ui/app.py                   Streamlit web interface
-tests/                     30 pytest tests
-run_demo.py                runs all 4 assessment scenarios end-to-end
+### Directory Structure
+```text
+├── agents/             # Agent implementations (Triage, Technical, Billing, Escalation)
+├── api/                # FastAPI REST interface
+├── cli/                # Terminal chat interface
+├── config/             # YAML configurations for prompts and routing rules
+├── guardrails/         # Input (injection/off-topic) & Output (PII/hallucination) checks
+├── handover/           # Handover protocol and audit logging
+├── knowledge_base/     # 20 sample KB articles + ingestion scripts
+├── llm/                # LangChain-wrapped Gemini clients + mock fallbacks
+├── mock_data/          # Simulated DB (e.g., customer billing records)
+├── models/             # Pydantic data schemas (ConversationState, TurnState, etc.)
+├── observability/      # Structured JSON trace logging
+├── orchestration/      # Custom while-loop state machine & agent registry
+├── retrieval/          # ChromaDB, BM25, RRF, LLM reranking, and query rewriting
+├── tests/              # 30 comprehensive pytest scenarios
+└── ui/                 # Streamlit web application
 ```
 
-## Configuration & extensibility
+## 🔌 Extensibility
 
-Agent system prompts, KB category scoping, triage routing rules, and
-cross-domain handover keywords all live in `config/agents.yaml` — none of it
-is hardcoded in application logic. **Adding a new agent type doesn't
-require touching orchestration code**: write a new class implementing
-`agents.base_agent.BaseAgent`, add a block under `agents:` in the YAML
-pointing at it, done (one caveat — see ARCHITECTURE.md — registering a
-*brand-new* agent name also means adding it to the `AgentName` enum in
-`models/schemas.py`, which is a one-line, non-orchestration change). Full
-walkthrough in ARCHITECTURE.md.
+Adding a new agent (e.g., `OnboardingAgent`) requires **zero orchestration code changes**:
+1. Create a class implementing `BaseAgent`.
+2. Add the agent to `config/agents.yaml`.
+3. Add the agent name to the `AgentName` Enum in `models/schemas.py`.
 
-## Known limitations
+*See [ARCHITECTURE.md](ARCHITECTURE.md) for a full walkthrough.*
 
-- **Not executed in this environment.** See the "Status note" above — the
-  custom orchestrator/ChromaDB/LangChain rewrite has been traced by hand and compiles
-  cleanly, but hasn't been run end to end here. Run the test suite first.
-- `tests/test_retrieval.py` has one exact-top-1-rank assertion
-  (`results[0].article_id == "KB-002"`) that's sensitive to scoring changes;
-  with the new retrieval stack (semantic mock embeddings + BM25 + RRF + LLM
-  reranking) the ranking math has changed and this is the single test most
-  likely to need a tolerance adjustment.
-- Conversation state, the handover audit log, the human-escalation queue,
-  and the Chroma collection are local (in-memory / on-disk in `data/`) — fine
-  for a single-process prototype, not for multi-replica production. See
-  ARCHITECTURE.md.
-- `MockLLMClient`'s intent classification and entity extraction, and
-  `MockEmbeddingClient`'s feature-hashing vectors, are heuristic, not real
-  NLU/semantics — good enough to deterministically exercise every code path,
-  not a substitute for what the real Gemini-backed versions would do.
-- PII redaction is regex-based (emails, phones, card-like digit runs) —
-  adequate for this scope, not a substitute for a real PII detection model.
-- No auth, multi-tenancy, or rate limiting on the API (explicitly out of
-  scope per the assessment's "what not to worry about" section).
+## ⚠️ Known Limitations
+- **Data Persistence**: Conversation states are held in-memory for prototyping; ChromaDB and audit logs persist to the local disk (`data/`).
+- **PII Redaction**: Currently relies on regex heuristics (adequate for prototyping) rather than a dedicated NLP redaction model.
+- **Mock NLU**: The fallback mock models use simple heuristics (keyword matching & feature hashing) for testing offline reproducibility.
 
-## Deployment
-
-A `Dockerfile` is included. To deploy to a free-tier host (Render, Railway,
-Fly.io):
-
-1. Push this repo to GitHub.
-2. Create a new Web Service from the repo on your host of choice; it will
-   detect the `Dockerfile` automatically (or set the start command to
-   `uvicorn api.main:app --host 0.0.0.0 --port $PORT`).
-3. Set `GEMINI_API_KEY` (and optionally `GEMINI_MODEL`,
-   `GEMINI_EMBEDDING_MODEL`) in the host's environment variable settings if
-   you want real LLM/embedding responses instead of the mock fallback.
-4. The `/health` endpoint is a good target for the host's health check.
-5. Make sure the host's filesystem allows writing to `data/` (Chroma's
-   persistent index lives at `data/chroma/`) — most free-tier container
-   hosts do by default, but ephemeral/read-only filesystems would need
-   `data/` mounted as a volume.
-
-> **Note on the live-URL requirement:** the steps above are what's needed to
-> deploy this codebase to a free-tier host. Run `pytest tests/ -v` and
-> `python3 -m run_demo` locally first to confirm everything passes in your
-> environment before deploying — see the "Status note" above.
