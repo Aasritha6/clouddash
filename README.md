@@ -8,6 +8,8 @@ A sophisticated, production-ready prototype for a multi-agent customer support s
 
 This system elegantly routes customer queries across specialized AI agents, leverages a hybrid Retrieval-Augmented Generation (RAG) pipeline for grounding, and enforces strict guardrails—all orchestrated via a transparent, custom while-loop state machine.
 
+**🌐 Live Public URL**: [https://clouddash-app.onrender.com](https://clouddash-app.onrender.com) (Deployed via Render)
+
 ---
 
 ## ✨ Key Features
@@ -31,10 +33,10 @@ pip install -r requirements.txt
 ```
 
 ### 2. Configure Real AI (Optional)
-To use real Gemini-powered agents and embeddings:
+To use real Grok-powered agents and HuggingFace embeddings:
 ```bash
 cp .env.example .env
-# Edit .env and set your GEMINI_API_KEY
+# Edit .env and set your XAI_API_KEY
 ```
 
 ### 3. Run the Interfaces
@@ -90,10 +92,10 @@ The system is designed with extensibility and transparency in mind. Detailed arc
 
 ## 🔌 Extensibility
 
-Adding a new agent (e.g., `OnboardingAgent`) requires **zero orchestration code changes**:
+Adding a new agent (e.g., `OnboardingAgent`) requires **one enum line, zero orchestration code changes**:
 1. Create a class implementing `BaseAgent`.
 2. Add the agent to `config/agents.yaml`.
-3. Add the agent name to the `AgentName` Enum in `models/schemas.py`.
+3. Add the agent name to the `AgentName` Enum in `models/schemas.py` (the one enum line).
 
 *See [ARCHITECTURE.md](ARCHITECTURE.md) for a full walkthrough.*
 

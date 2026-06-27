@@ -3,10 +3,10 @@
 Agents are intentionally "dumb" about orchestration: each one receives the
 full ConversationState plus the latest customer message, does its job
 (retrieve, reason, decide whether to respond/hand over/escalate), and
-returns a single AgentResponse. All cross-agent control flow — executing a
+All cross-agent control flow — executing a
 handover, falling back on a rejected/erroring target, enforcing guardrails,
-structured logging — lives in the orchestrator (a LangGraph StateGraph),
-not here. That separation is what makes "add a new agent type without
+structured logging — lives in the orchestrator (a custom while-loop
+state machine), not here. That separation is what makes "add a new agent type without
 touching orchestration code" true: a new agent is one new class + one new
 config/agents.yaml entry.
 """

@@ -6,8 +6,10 @@ mock fallback so the whole system — including ChromaDB ingestion, retrieval,
 and the test suite — still runs end to end with zero API keys and zero
 network access.
 
-Primary provider: **None**. Grok API (xAI) does not currently have a widely used
-embedding model in LangChain. So we rely on `MockEmbeddingClient` exclusively.
+Primary provider: **HuggingFace Embeddings via LangChain**
+(`HuggingFaceEmbeddings` from `langchain-huggingface`). These are real, 
+local embeddings (e.g. `all-MiniLM-L6-v2`) used when the system is running 
+in production mode (with `XAI_API_KEY` set).
 
 Fallback: `MockEmbeddingClient`, a deterministic hashing-based embedding
 (bag-of-words hashed into a fixed-size vector, L2-normalized). It is NOT a
@@ -49,7 +51,35 @@ class EmbeddingClient(ABC):
         return self.embed([text])[0]
 
 
+class HuggingFaceEmbeddingClient(EmbeddingClient):
+    """Wraps LangChain's `HuggingFaceEmbeddings` (runs locally).
 
+    Uses `all-MiniLM-L6-v2` by default.
+    """
+
+    def __init__(self, model_name: str = "all-MiniLM-L6-v2"):
+        try:
+            from langchain_huggingface import HuggingFaceEmbeddings
+        except ImportError as exc:  # pragma: no cover
+            raise RuntimeError(
+                "langchain-huggingface is not installed. Run "
+                "`pip install langchain-huggingface sentence-transformers` "
+                "or unset XAI_API_KEY to fall back to MockEmbeddingClient."
+            ) from exc
+
+        # all-MiniLM-L6-v2 produces 384-dim vectors
+        self._dim = 384
+        self._embeddings = HuggingFaceEmbeddings(model_name=model_name)
+
+    @property
+    def dimension(self) -> int:
+        return self._dim
+
+    def embed(self, texts: list[str]) -> list[list[float]]:
+        return self._embeddings.embed_documents(texts)
+
+    def embed_one(self, text: str) -> list[float]:
+        return self._embeddings.embed_query(text)
 
 
 class MockEmbeddingClient(EmbeddingClient):
@@ -101,5 +131,14 @@ class MockEmbeddingClient(EmbeddingClient):
 
 
 def get_embedding_client() -> EmbeddingClient:
-    """Factory: Returns MockEmbeddingClient for now since we are using Grok."""
+    """Factory: real HuggingFace embeddings if a key is configured, mock otherwise.
+
+    Mirrors `llm.client.get_llm_client()` exactly, checking `XAI_API_KEY` 
+    to see if we are in "real" mode, but doesn't actually need the key itself.
+    """
+    if os.getenv("XAI_API_KEY"):
+        try:
+            return HuggingFaceEmbeddingClient()
+        except Exception as exc:  # noqa: BLE001 - fall back rather than crash the app
+            logger.warning("Falling back to MockEmbeddingClient: %s", exc)
     return MockEmbeddingClient()

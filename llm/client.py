@@ -4,9 +4,8 @@ The system is built against a single small interface (`LLMClient.complete`)
 so the provider is a swappable implementation detail of the orchestration
 layer, not something baked into agent logic.
 
-Primary provider: **Grok via LangChain** (`ChatOpenAI`
-from `langchain-openai`), used when `XAI_API_KEY` is set. Routed
-through LangChain rather than the bare SDK so prompts are
+Primary provider: **Grok via xAI** (`ChatOpenAI` from `langchain-openai`), 
+used when `XAI_API_KEY` is set. Routed through LangChain so prompts are
 real LangChain `PromptTemplate`s (see `agents/base_agent.py`'s
 `generate_grounded_reply`) and the model object is a standard
 `BaseChatModel` — swappable for `ChatAnthropic`/etc. by
@@ -16,8 +15,7 @@ not on LangChain types directly.
 Fallback: `MockLLMClient`, a deterministic, template/keyword-based stand-in.
 It lets the entire system — agents, routing, RAG, handover, guardrails,
 tests, the CLI demo — run end to end with zero API keys and zero network
-access. This matters for grading/CI reproducibility and for environments
-where outbound calls to api.x.ai are blocked.
+access. This matters for grading/CI reproducibility.
 Swap in `GrokLLMClient` (or another `LLMClient`) for production use; no
 other module needs to change.
 """
@@ -39,7 +37,7 @@ class LLMClient(ABC):
 
 
 class GrokLLMClient(LLMClient):
-    """Wraps LangChain's `ChatOpenAI` pointing to xAI's API.
+    """Wraps LangChain's `ChatOpenAI` pointed at xAI's API.
 
     Requires `XAI_API_KEY` in the environment. Model defaults to
     `grok-beta` but is overridable via `GROK_MODEL`.
@@ -49,7 +47,7 @@ class GrokLLMClient(LLMClient):
         try:
             from langchain_core.messages import HumanMessage, SystemMessage
             from langchain_openai import ChatOpenAI
-        except ImportError as exc:  # pragma: no cover - exercised only without the dep installed
+        except ImportError as exc:  # pragma: no cover
             raise RuntimeError(
                 "langchain-openai is not installed. Run "
                 "`pip install langchain-openai langchain-core` "
@@ -64,14 +62,14 @@ class GrokLLMClient(LLMClient):
         self._HumanMessage = HumanMessage
         self.model_name = model or os.getenv("GROK_MODEL", "grok-beta")
         self._model = ChatOpenAI(
-            model=self.model_name, api_key=api_key, base_url="https://api.x.ai/v1", temperature=0.2
+            model=self.model_name,
+            api_key=api_key,
+            base_url="https://api.x.ai/v1",
+            temperature=0.2
         )
 
     def complete(self, system: str, prompt: str, max_tokens: int = 600) -> str:
-        # max_output_tokens is set per-call (rather than fixed at construction)
-        # since prompt tasks here range from 10-token classification labels to
-        # 400-token grounded replies — bind() returns a per-call-configured
-        # runnable without mutating the shared chat model instance.
+        # max_tokens is set per-call via bind
         bound = self._model.bind(max_tokens=max_tokens)
         messages = [self._SystemMessage(content=system), self._HumanMessage(content=prompt)]
         response = bound.invoke(messages)
