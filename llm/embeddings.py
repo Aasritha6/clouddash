@@ -1,7 +1,7 @@
 """Embedding client abstraction.
 
 Mirrors the `LLMClient` pattern in `llm/client.py`: one small interface
-(`EmbeddingClient.embed`), a real provider (Gemini), and a deterministic
+(`EmbeddingClient.embed`), a real provider (HuggingFace), and a deterministic
 mock fallback so the whole system — including ChromaDB ingestion, retrieval,
 and the test suite — still runs end to end with zero API keys and zero
 network access.

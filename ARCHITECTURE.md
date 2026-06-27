@@ -23,7 +23,7 @@ flowchart TD
 
     TECH -->|RAG query| RET[Hybrid Retriever]
     BILL -->|RAG query| RET
-    RET --> CHROMA[(ChromaDB<br/>Gemini embeddings)]
+    RET --> CHROMA[(ChromaDB<br/>HuggingFace embeddings)]
     RET --> BM25[BM25 store]
     RET -->|RRF fusion| RR[LLM Reranker<br/>+ metadata boost]
     RR --> KB[(20 KB articles)]
@@ -91,10 +91,10 @@ Each agent handles its own exceptions. The orchestrator wraps `agent.handle()`
 in a `try/except`, logs the failure, and synthesizes an `AgentResponse(action=ESCALATE, ...)` 
 so one agent's bug can't crash a conversation.
 
-**Vector store + embeddings: ChromaDB + Gemini embeddings (via LangChain),
+**Vector store + embeddings: ChromaDB + HuggingFace embeddings (via LangChain),
 not TF-IDF.** This is the literal core RAG requirement (Section 2.2): KB
-chunks are embedded via `GoogleGenerativeAIEmbeddings`
-(`langchain-google-genai`) and indexed into a persistent ChromaDB
+chunks are embedded via `HuggingFaceEmbeddings`
+(`langchain-huggingface`) and indexed into a persistent ChromaDB
 collection (`retrieval/vector_store.py`). Chroma was chosen over
 FAISS/Pinecone/Qdrant because it embeds in-process (no separate server to
 run — matters for a take-home that needs to "just run" from a clone),
@@ -130,11 +130,11 @@ retrieval precision, not help it. Sentence-based overflow splitting only
 kicks in past 800 characters, for the rare longer article. A larger KB with
 multi-page articles would warrant real paragraph/semantic chunking instead.
 
-**LLM & embedding provider: Gemini via LangChain, deterministic mock
-fallback — both behind one interface each.** `GeminiLLMClient` wraps
-LangChain's `ChatGoogleGenerativeAI`; `GeminiEmbeddingClient` wraps
-LangChain's `GoogleGenerativeAIEmbeddings`. Both activate automatically when
-`GEMINI_API_KEY` is set (see README). With no key, `MockLLMClient` and
+**LLM & embedding provider: Grok & HuggingFace via LangChain, deterministic mock
+fallback — both behind one interface each.** `GrokLLMClient` wraps
+LangChain's `ChatOpenAI` (pointed at xAI's API); `HuggingFaceEmbeddingClient` wraps
+LangChain's `HuggingFaceEmbeddings`. Both activate automatically when
+`XAI_API_KEY` is set (see README). With no key, `MockLLMClient` and
 `MockEmbeddingClient` take over automatically. `MockLLMClient` is a
 keyword/template heuristic; `MockEmbeddingClient` is a feature-hashing
 ("hashing trick") embedding — a real, deterministic, fixed-dimension vector

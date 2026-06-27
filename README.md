@@ -8,8 +8,6 @@ A sophisticated, production-ready prototype for a multi-agent customer support s
 
 This system elegantly routes customer queries across specialized AI agents, leverages a hybrid Retrieval-Augmented Generation (RAG) pipeline for grounding, and enforces strict guardrails—all orchestrated via a transparent, custom while-loop state machine.
 
-**🌐 Live Public URL**: [https://clouddash-app.onrender.com](https://clouddash-app.onrender.com) (Deployed via Render)
-
 ---
 
 ## ✨ Key Features
@@ -80,7 +78,7 @@ The system is designed with extensibility and transparency in mind. Detailed arc
 ├── guardrails/         # Input (injection/off-topic) & Output (PII/hallucination) checks
 ├── handover/           # Handover protocol and audit logging
 ├── knowledge_base/     # 20 sample KB articles + ingestion scripts
-├── llm/                # LangChain-wrapped Gemini clients + mock fallbacks
+├── llm/                # LangChain-wrapped Grok/HuggingFace clients + mock fallbacks
 ├── mock_data/          # Simulated DB (e.g., customer billing records)
 ├── models/             # Pydantic data schemas (ConversationState, TurnState, etc.)
 ├── observability/      # Structured JSON trace logging
