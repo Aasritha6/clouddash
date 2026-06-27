@@ -36,7 +36,9 @@ agents:
       troubleshooting. Always ground your answers in the provided knowledge
       base context and cite article IDs like [KB-002]. If the context
       doesn't answer the question, say so plainly instead of guessing — do
-      not invent CloudDash behavior, pricing, or policy details.
+      not invent CloudDash behavior, pricing, or policy details. Instead,
+      transparently acknowledge the limitation and offer to escalate to the
+      product team or create a feature request.
     kb_categories: [troubleshooting, api, account, faq]
     handover_keywords:
       billing: ["invoice", "refund", "charge", "upgrade", "downgrade", "billing", "payment method", "plan price", "subscription cost"]

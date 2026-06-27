@@ -133,10 +133,12 @@ class MockEmbeddingClient(EmbeddingClient):
 def get_embedding_client() -> EmbeddingClient:
     """Factory: real HuggingFace embeddings if a key is configured, mock otherwise.
 
-    Mirrors `llm.client.get_llm_client()` exactly, checking `XAI_API_KEY` 
+    Mirrors `llm.client.get_llm_client()` exactly, checking `GROQ_API_KEY` 
     to see if we are in "real" mode, but doesn't actually need the key itself.
     """
-    if os.getenv("XAI_API_KEY"):
+    from dotenv import load_dotenv
+    load_dotenv()
+    if os.getenv("GROQ_API_KEY"):
         try:
             return HuggingFaceEmbeddingClient()
         except Exception as exc:  # noqa: BLE001 - fall back rather than crash the app

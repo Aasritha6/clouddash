@@ -98,7 +98,8 @@ Adding a new agent (e.g., `OnboardingAgent`) requires **one enum line, zero orch
 *See [ARCHITECTURE.md](ARCHITECTURE.md) for a full walkthrough.*
 
 ## ⚠️ Known Limitations
-- **Data Persistence**: Conversation states are held in-memory for prototyping; ChromaDB and audit logs persist to the local disk (`data/`).
+- **Primary Provider**: **Groq** via `ChatOpenAI` from `langchain-openai`. Models like `llama-3.3-70b-versatile` power all agent reasoning, tool usage, and guardrails.
+- **Embeddings**: **HuggingFace** (`all-MiniLM-L6-v2`) via `langchain-huggingface` for high-quality local retrieval, removing the need for external embedding API keys.
+- **Graceful Fallback**: The factories `get_llm_client()` and `get_embedding_client()` default to returning `MockLLMClient` and `MockEmbeddingClient` if `GROQ_API_KEY` is not present in the environment. This means the *entire* system can be tested offline, completely free, with deterministic responses.
 - **PII Redaction**: Currently relies on regex heuristics (adequate for prototyping) rather than a dedicated NLP redaction model.
 - **Mock NLU**: The fallback mock models use simple heuristics (keyword matching & feature hashing) for testing offline reproducibility.
-

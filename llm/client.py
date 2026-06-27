@@ -36,11 +36,11 @@ class LLMClient(ABC):
         """Return the model's text completion for `prompt` under `system`."""
 
 
-class GrokLLMClient(LLMClient):
-    """Wraps LangChain's `ChatOpenAI` pointed at xAI's API.
+class GroqLLMClient(LLMClient):
+    """Wraps LangChain's `ChatOpenAI` pointed at Groq's API.
 
-    Requires `XAI_API_KEY` in the environment. Model defaults to
-    `grok-beta` but is overridable via `GROK_MODEL`.
+    Requires `GROQ_API_KEY` in the environment. Model defaults to
+    `llama-3.3-70b-versatile` but is overridable via `GROQ_MODEL`.
     """
 
     def __init__(self, model: Optional[str] = None):
@@ -51,21 +51,25 @@ class GrokLLMClient(LLMClient):
             raise RuntimeError(
                 "langchain-openai is not installed. Run "
                 "`pip install langchain-openai langchain-core` "
-                "or unset XAI_API_KEY to fall back to MockLLMClient."
+                "or unset GROQ_API_KEY to fall back to MockLLMClient."
             ) from exc
 
-        api_key = os.getenv("XAI_API_KEY")
+        api_key = os.getenv("GROQ_API_KEY")
         if not api_key:
-            raise RuntimeError("XAI_API_KEY is not set.")
+            raise RuntimeError("GROQ_API_KEY is not set.")
 
         self._SystemMessage = SystemMessage
         self._HumanMessage = HumanMessage
-        self.model_name = model or os.getenv("GROK_MODEL", "grok-beta")
+        self.model_name = model or os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile")
+        
+        import httpx
+        http_client = httpx.Client(verify=False)
         self._model = ChatOpenAI(
             model=self.model_name,
             api_key=api_key,
-            base_url="https://api.x.ai/v1",
-            temperature=0.2
+            base_url="https://api.groq.com/openai/v1",
+            temperature=0.2,
+            http_client=http_client
         )
 
     def complete(self, system: str, prompt: str, max_tokens: int = 600) -> str:
@@ -267,10 +271,12 @@ class MockLLMClient(LLMClient):
 
 
 def get_llm_client() -> LLMClient:
-    """Factory: real Grok client if a key is configured, mock otherwise."""
-    if os.getenv("XAI_API_KEY"):
+    """Factory: real Groq client if a key is configured, mock otherwise."""
+    from dotenv import load_dotenv
+    load_dotenv()
+    if os.getenv("GROQ_API_KEY"):
         try:
-            return GrokLLMClient()
+            return GroqLLMClient()
         except Exception as exc:  # noqa: BLE001 - fall back rather than crash the app
             logger.warning("Falling back to MockLLMClient: %s", exc)
     return MockLLMClient()
