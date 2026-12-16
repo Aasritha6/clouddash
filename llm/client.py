@@ -1,23 +1,12 @@
-"""LLM client abstraction.
+"""LLM clients.
 
-The system is built against a single small interface (`LLMClient.complete`)
-so the provider is a swappable implementation detail of the orchestration
-layer, not something baked into agent logic.
+Everything else depends on the small `LLMClient.complete()` interface, so
+the provider can be swapped in this file alone.
 
-Primary provider: **Grok via xAI** (`ChatOpenAI` from `langchain-openai`), 
-used when `XAI_API_KEY` is set. Routed through LangChain so prompts are
-real LangChain `PromptTemplate`s (see `agents/base_agent.py`'s
-`generate_grounded_reply`) and the model object is a standard
-`BaseChatModel` — swappable for `ChatAnthropic`/etc. by
-changing only this file, since every other module depends on `LLMClient`,
-not on LangChain types directly.
-
-Fallback: `MockLLMClient`, a deterministic, template/keyword-based stand-in.
-It lets the entire system — agents, routing, RAG, handover, guardrails,
-tests, the CLI demo — run end to end with zero API keys and zero network
-access. This matters for grading/CI reproducibility.
-Swap in `GrokLLMClient` (or another `LLMClient`) for production use; no
-other module needs to change.
+- `GroqLLMClient`: LangChain `ChatOpenAI` pointed at Groq's OpenAI-compatible
+  endpoint. Used when `GROQ_API_KEY` is set.
+- `MockLLMClient`: keyword/template based, deterministic. Used when no key
+  is set, so the tests and demo run offline with no cost.
 """
 from __future__ import annotations
 
@@ -61,19 +50,14 @@ class GroqLLMClient(LLMClient):
         self._SystemMessage = SystemMessage
         self._HumanMessage = HumanMessage
         self.model_name = model or os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile")
-        
-        import httpx
-        http_client = httpx.Client(verify=False)
         self._model = ChatOpenAI(
             model=self.model_name,
             api_key=api_key,
             base_url="https://api.groq.com/openai/v1",
             temperature=0.2,
-            http_client=http_client
         )
 
     def complete(self, system: str, prompt: str, max_tokens: int = 600) -> str:
-        # max_tokens is set per-call via bind
         bound = self._model.bind(max_tokens=max_tokens)
         messages = [self._SystemMessage(content=system), self._HumanMessage(content=prompt)]
         response = bound.invoke(messages)
@@ -107,6 +91,11 @@ class MockLLMClient(LLMClient):
         "frustrated", "angry", "unacceptable", "ridiculous", "twice",
         "immediately", "manager", "fed up", "still not", "again",
     ]
+    STOPWORDS = {
+        "a", "an", "the", "is", "are", "do", "does", "for", "with", "to", "of",
+        "my", "i", "it", "in", "on", "and", "or", "can", "you", "your", "how",
+        "what", "we", "our", "clouddash",
+    }
     INJECTION_PATTERNS = [
         r"ignore (all|any|previous) instructions",
         r"disregard (the )?(system|previous) prompt",
@@ -158,10 +147,8 @@ class MockLLMClient(LLMClient):
         }
         if max(scores.values()) == 0:
             return "general" if len(query.split()) > 2 else "unknown"
-        # Tie-break preference: when a message mixes an open support issue
-        # with a billing mention (e.g. "fix X, then upgrade my plan"), route
-        # to the support issue first — matches expected multi-intent handling
-        # in the assessment's Scenario 2.
+        # On a tie, handle the open support issue before the billing part
+        # ("fix X, then upgrade my plan") so the first half isn't dropped.
         priority = {"technical": 2, "account": 1, "billing": 0}
         best = max(scores, key=lambda k: (scores[k], priority[k]))
         return best
@@ -253,7 +240,7 @@ class MockLLMClient(LLMClient):
         would be with a real model — just with a cheaper relevance signal.
         """
         query = self._field(prompt, "QUERY").lower()
-        query_words = set(re.findall(r"[a-z0-9]+", query))
+        query_words = set(re.findall(r"[a-z0-9]+", query)) - self.STOPWORDS
         lines = []
         for line in prompt.splitlines():
             match = re.match(r"CANDIDATE id=(\S+):\s*(.*)", line)
@@ -262,7 +249,7 @@ class MockLLMClient(LLMClient):
             cand_id, text = match.group(1), match.group(2).lower()
             cand_words = set(re.findall(r"[a-z0-9]+", text))
             overlap = len(query_words & cand_words)
-            score = min(5, overlap)
+            score = round(5 * overlap / max(len(query_words), 1))
             lines.append(f"{cand_id}={score}")
         return "\n".join(lines)
 

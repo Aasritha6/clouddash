@@ -201,18 +201,8 @@ class TraceEvent(BaseModel):
 
 
 class TurnState(BaseModel):
-    """Turn-scoped state that flows through the orchestrator for a single
-    `send_message` call.
-
-    Deliberately separate from `ConversationState` (which is the durable,
-    cross-turn record persisted in the orchestrator and returned by the
-    API): `ConversationState` is *for* a turn, but the routing-loop
-    bookkeeping (which agents has this turn visited, what has each
-    contributed so far) only matters within one turn and would otherwise
-    have to be reset-and-cleaned-up on every call. The orchestrator reads
-    `conversation` and `message`, appends to `contributions`/`visited`, and
-    sets `next_agent`/`final_response` to drive the loop.
-    """
+    """Bookkeeping for a single send_message call: which agents ran and what
+    each one said. Kept out of ConversationState because it resets every turn."""
 
     model_config = {"arbitrary_types_allowed": True}
 

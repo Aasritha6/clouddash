@@ -1,105 +1,87 @@
-# ☁️ CloudDash Support: AI Multi-Agent Customer Support System
+# CloudDash Support
 
-![Python](https://img.shields.io/badge/Python-3.10%2B-blue)
-![FastAPI](https://img.shields.io/badge/FastAPI-0.110%2B-green)
-![Streamlit](https://img.shields.io/badge/Streamlit-1.30%2B-red)
+Multi-agent customer support for a (fictional) cloud monitoring SaaS called CloudDash.
+A triage agent routes each message to a technical, billing or escalation agent; answers
+are grounded in a 20-article knowledge base through hybrid retrieval, and every reply
+passes input and output guardrails.
 
-A sophisticated, production-ready prototype for a multi-agent customer support system built for **CloudDash**, a cloud infrastructure monitoring SaaS. 
+The interesting part is what happens when one message needs more than one agent, e.g.
+*"check whether my SSO issue is fixed, then upgrade me to Enterprise"*. Technical support
+answers the first half, hands over to billing with the extracted entities, billing answers
+the second half, and the customer gets one combined reply in the same turn.
 
-This system elegantly routes customer queries across specialized AI agents, leverages a hybrid Retrieval-Augmented Generation (RAG) pipeline for grounding, and enforces strict guardrails—all orchestrated via a transparent, custom while-loop state machine.
+## How a message flows
 
----
+```
+message
+  -> input guardrail        (prompt injection, off-topic)
+  -> current agent          (triage / technical / billing / escalation)
+  -> handover?              (entities merged, logged, next agent runs on same message)
+  -> merge all replies
+  -> output guardrail       (PII redaction, numbers must appear in retrieved KB text)
+  -> reply
+```
 
-## ✨ Key Features
+The orchestrator is a plain `for` loop with a hop cap (`orchestration/orchestrator.py`),
+not a graph framework. I started with LangGraph and removed it: the flow is small enough
+that a loop is easier to read, test and debug.
 
-- **🤖 Multi-Agent Orchestration**: Four specialized agents (`Triage`, `Technical Support`, `Billing`, `Escalation`) collaborate over a shared conversation state.
-- **📚 Advanced Hybrid RAG**: Combines semantic search (ChromaDB) with keyword matching (BM25) using Reciprocal Rank Fusion (RRF), topped with a real LLM reranking pass to ensure accurate grounding against a 20-article knowledge base.
-- **🛡️ Enterprise Guardrails**: Strict input guardrails prevent prompt injection and off-topic queries, while output guardrails redact PII and verify hallucination/grounding.
-- **🔄 Config-Driven Handovers**: Agent behavior, prompts, and routing logic are entirely driven by `config/agents.yaml`, allowing seamless addition of new agents without touching orchestration code.
-- **🎨 Multiple Interfaces**: Includes a modern **Streamlit Web UI**, a **FastAPI REST backend**, and a **CLI** chat interface.
-- **📊 Structured Observability**: Fully audited JSONL logging with trace IDs for compliance and debugging.
+## Retrieval
 
-## 🚀 Quick Start
+- **Dense:** ChromaDB with `all-MiniLM-L6-v2` embeddings.
+- **Sparse:** BM25, which wins on exact terms like product names and error codes.
+- **Fusion:** Reciprocal Rank Fusion. Cosine and BM25 scores are on different scales,
+  so RRF combines rank positions instead of raw scores.
+- **Rerank:** one batched LLM call scores the shortlist 0-5; RRF score breaks ties;
+  a small boost if the article applies to the customer's plan.
+- **Chunking:** one chunk per article. Articles are 60-150 words and splitting a
+  5-step fix in half hurts more than it helps.
 
-The system runs **out of the box with zero configuration** using deterministic mock LLM and embedding clients (no network or API keys required).
+If nothing relevant is retrieved, the technical agent says so and escalates instead of guessing.
 
-### 1. Installation
+## Running it
+
+Works with no API key: a deterministic mock LLM and hashed mock embeddings are used,
+so tests and the demo run offline.
+
 ```bash
-python3 -m venv .venv
-source .venv/bin/activate
+python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
+
+pytest -q                               # 30 tests: routing, retrieval, guardrails, handover
+python -m run_demo                      # 4 end-to-end scenarios
+uvicorn api.main:app --port 8000        # REST API, docs at /docs
+streamlit run ui/app.py                 # chat UI with handover trace in the sidebar
+python -m cli.main                      # terminal chat
 ```
 
-### 2. Configure Real AI (Optional)
-To use real Grok-powered agents and HuggingFace embeddings:
-```bash
-cp .env.example .env
-# Edit .env and set your XAI_API_KEY
+To use a real model, copy `.env.example` to `.env` and set `GROQ_API_KEY`
+(default model `llama-3.3-70b-versatile`).
+
+Docker: `docker build -t clouddash . && docker run -p 8000:8000 -p 8501:8501 clouddash`
+
+## Layout
+
+```
+agents/          triage, technical, billing, escalation (one class each)
+config/          agents.yaml: prompts, KB scope, routing + handover keywords
+orchestration/   message loop and agent registry
+retrieval/       chroma, bm25, rrf, reranker, query rewriting, chunking
+guardrails/      input + output checks
+handover/        handover protocol + audit log
+knowledge_base/  20 KB articles + ingestion
+api/ ui/ cli/    FastAPI, Streamlit, terminal
+tests/
 ```
 
-### 3. Run the Interfaces
-You can interact with the system in three ways:
+Adding an agent: write a class extending `BaseAgent`, add a block to `config/agents.yaml`,
+add the name to `AgentName` in `models/schemas.py`. The orchestrator doesn't change.
 
-**🖥️ Streamlit Web UI (Recommended)**
-```bash
-streamlit run ui/app.py
-```
+## Limitations
 
-**🌐 REST API**
-```bash
-uvicorn api.main:app --reload --port 8000
-```
-*API Docs available at `http://localhost:8000/docs`*
+- Conversation state is in memory; logs are JSONL files. Fine for one process, not for replicas.
+- The mock LLM is keyword-based and the mock embeddings aren't semantic. They exist for tests.
+- PII redaction is regex only.
+- No auth or rate limiting on the API.
 
-**💻 Terminal CLI**
-```bash
-python3 -m cli.main
-```
-
-### 4. Run Automated Tests & Scenarios
-```bash
-# Run the 30-test suite covering routing, RAG, guardrails, and handovers
-pytest tests/ -v
-
-# Run 4 end-to-end assessment scenarios programmatically
-python3 -m run_demo
-```
-
-## 🏗️ Architecture & Codebase
-
-The system is designed with extensibility and transparency in mind. Detailed architectural decisions (including the custom while-loop orchestrator, RAG design, and handover protocols) are documented in **[ARCHITECTURE.md](ARCHITECTURE.md)**.
-
-### Directory Structure
-```text
-├── agents/             # Agent implementations (Triage, Technical, Billing, Escalation)
-├── api/                # FastAPI REST interface
-├── cli/                # Terminal chat interface
-├── config/             # YAML configurations for prompts and routing rules
-├── guardrails/         # Input (injection/off-topic) & Output (PII/hallucination) checks
-├── handover/           # Handover protocol and audit logging
-├── knowledge_base/     # 20 sample KB articles + ingestion scripts
-├── llm/                # LangChain-wrapped Grok/HuggingFace clients + mock fallbacks
-├── mock_data/          # Simulated DB (e.g., customer billing records)
-├── models/             # Pydantic data schemas (ConversationState, TurnState, etc.)
-├── observability/      # Structured JSON trace logging
-├── orchestration/      # Custom while-loop state machine & agent registry
-├── retrieval/          # ChromaDB, BM25, RRF, LLM reranking, and query rewriting
-├── tests/              # 30 comprehensive pytest scenarios
-└── ui/                 # Streamlit web application
-```
-
-## 🔌 Extensibility
-
-Adding a new agent (e.g., `OnboardingAgent`) requires **one enum line, zero orchestration code changes**:
-1. Create a class implementing `BaseAgent`.
-2. Add the agent to `config/agents.yaml`.
-3. Add the agent name to the `AgentName` Enum in `models/schemas.py` (the one enum line).
-
-*See [ARCHITECTURE.md](ARCHITECTURE.md) for a full walkthrough.*
-
-## ⚠️ Known Limitations
-- **Primary Provider**: **Groq** via `ChatOpenAI` from `langchain-openai`. Models like `llama-3.3-70b-versatile` power all agent reasoning, tool usage, and guardrails.
-- **Embeddings**: **HuggingFace** (`all-MiniLM-L6-v2`) via `langchain-huggingface` for high-quality local retrieval, removing the need for external embedding API keys.
-- **Graceful Fallback**: The factories `get_llm_client()` and `get_embedding_client()` default to returning `MockLLMClient` and `MockEmbeddingClient` if `GROQ_API_KEY` is not present in the environment. This means the *entire* system can be tested offline, completely free, with deterministic responses.
-- **PII Redaction**: Currently relies on regex heuristics (adequate for prototyping) rather than a dedicated NLP redaction model.
-- **Mock NLU**: The fallback mock models use simple heuristics (keyword matching & feature hashing) for testing offline reproducibility.
+More detail on the design choices in [ARCHITECTURE.md](ARCHITECTURE.md).

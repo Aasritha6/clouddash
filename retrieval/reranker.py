@@ -1,21 +1,9 @@
-"""Reranking stage — bonus requirement (assessment spec Section 2.2).
+"""Second-stage reranking.
 
-Two signals, applied in sequence on the RRF-fused candidate list:
-
-1. **Relevance reranking (the real reranker)**: asks the LLM to score each
-   candidate chunk's relevance to the query on a 0-5 scale, in a single
-   batched prompt (one LLM call for the whole candidate set, not one call
-   per chunk — keeps this affordable on the hot retrieval path). This is
-   the actual "re-ranking step" the spec bonus asks for: a cross-encoder-
-   style judgment of (query, chunk) relevance, distinct from the bag-of-
-   tokens signal RRF already used to produce the candidate list.
-2. **Metadata boost**: a small multiplicative nudge when the customer's
-   known plan matches the chunk's `applies_to`, or when chunk tags overlap
-   already-extracted entities. Cheap, deterministic, and complements (1)
-   rather than replacing it — kept from the original implementation.
-
-`MockLLMClient` (see llm/client.py) handles `TASK: RERANK` deterministically
-via lexical overlap scoring, so this stage is fully exercised offline too.
+1. LLM relevance judge: one batched prompt scores every shortlisted chunk
+   0-5 against the query (one call per query, not one per chunk).
+2. Metadata boost: small multiplier when the chunk applies to the
+   customer's plan or its tags match products already mentioned.
 """
 from __future__ import annotations
 
@@ -49,7 +37,7 @@ def llm_rerank(
         "line per candidate, EXACTLY: <id>=<score>. No other text.",
     ]
     for chunk, _score in shortlist:
-        snippet = chunk["content"][:200].replace("\n", " ")
+        snippet = chunk["content"][:400].replace("\n", " ")
         prompt_lines.append(f"CANDIDATE id={chunk['chunk_id']}: {chunk['title']} — {snippet}")
     prompt = "\n".join(prompt_lines)
 
@@ -60,7 +48,13 @@ def llm_rerank(
     )
     scores = _parse_scores(raw, valid_ids={c["chunk_id"] for c, _ in shortlist})
 
-    rescored = [(chunk, float(scores.get(chunk["chunk_id"], 0))) for chunk, _ in shortlist]
+    # The judge only outputs 0-5, so ties are common. Adding the (small) RRF
+    # score keeps the first-stage order as the tie-breaker instead of
+    # whatever order the shortlist happened to be in.
+    rescored = [
+        (chunk, float(scores.get(chunk["chunk_id"], 0)) + rrf_score)
+        for chunk, rrf_score in shortlist
+    ]
     rescored.sort(key=lambda pair: pair[1], reverse=True)
     return rescored + rest
 

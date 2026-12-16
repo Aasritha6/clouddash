@@ -1,13 +1,10 @@
-"""Billing Agent.
+"""Billing agent.
 
-Handles billing inquiries: invoice explanations, plan comparisons, and
-*simulated* refunds against `mock_data/customers.json`. Refund authority is
-bounded and config-driven (`refund_auto_approve_limit`, mirroring the $200
-limit in KB-015's refund policy): a verified duplicate charge at or below the
-limit is auto-resolved, but an explicit request for a manager/supervisor, an
-unverifiable charge, or an amount above the limit is escalated to a human
-rather than decided unilaterally. This mirrors Scenario 3 in the assessment
-spec exactly.
+Explains invoices, compares plans and runs simulated refunds against
+mock_data/customers.json. A verified duplicate charge up to
+`refund_auto_approve_limit` (config, $200 per KB-015) is refunded directly.
+Anything else (a manager request, an unverifiable charge, an amount over
+the limit) is escalated to a human.
 """
 from __future__ import annotations
 

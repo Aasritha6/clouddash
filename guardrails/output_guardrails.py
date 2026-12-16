@@ -1,19 +1,10 @@
-"""Output guardrails — run on every agent-generated response before it is
-returned to the customer.
+"""Output guardrails, run on every reply before it reaches the customer.
 
-1. PII redaction: regex-redacts emails, phone numbers, and credit-card-like
-   digit sequences that might leak from mock account-lookup data. This is a
-   blunt instrument by design (a take-home-scope guardrail) — production
-   would use a proper PII model/service, noted as a limitation in
-   ARCHITECTURE.md.
-2. Hallucination / grounding check: if a response contains a specific,
-   checkable factual claim (a dollar amount, a percentage, or a hard
-   numeric limit) that does NOT appear anywhere in the retrieved KB chunks
-   it was supposedly grounded in, we don't let it through unflagged — we
-   replace the unverified specifics with an honest "I'm not certain, let's
-   verify" framing instead of letting the agent assert a number it can't
-   back up. This directly implements the requirement that the system must
-   never fabricate CloudDash pricing/policy specifics.
+1. PII redaction: regex for emails, phone numbers and card-like digit runs.
+   Crude, but catches leaks from the mock account data.
+2. Grounding check: any dollar amount, percentage or hard number in the
+   reply must appear in the retrieved KB chunks. If it doesn't, the specific
+   is replaced with an "let me verify that" line instead of being asserted.
 """
 from __future__ import annotations
 

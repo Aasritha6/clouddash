@@ -1,26 +1,9 @@
-"""Hybrid retrieval: dense (ChromaDB + embeddings) + sparse (BM25), fused via
-Reciprocal Rank Fusion, then reranked.
+"""Hybrid retrieval: dense (Chroma) + sparse (BM25), merged with Reciprocal
+Rank Fusion, then reranked by the LLM.
 
-This satisfies both the spec's core RAG requirement (Section 2.2 — chunk,
-embed, index into a vector store) and its bonus (hybrid vector+keyword
-retrieval with a re-ranking step):
-
-- **Dense leg**: `ChromaVectorStore` — chunks embedded via Gemini (or a
-  deterministic mock, see llm/embeddings.py) and indexed into ChromaDB.
-  This is the actual embedding-based semantic retrieval the spec asks for.
-- **Sparse leg**: `Bm25Store` — classic term-frequency keyword scoring,
-  which tends to win on exact-term queries (error codes, product names)
-  where semantic similarity alone can be diluted.
-- **Fusion**: Reciprocal Rank Fusion (RRF), not a raw weighted-score blend.
-  Cosine similarity (dense) and BM25 scores live on different, incomparable
-  scales — blending raw scores would let whichever method happens to
-  produce larger numbers dominate. RRF instead combines *rank positions*,
-  which is scale-free and a standard choice for fusing heterogeneous
-  retrievers.
-- **Reranking (bonus)**: the RRF-fused shortlist is re-scored by an LLM
-  relevance judge (retrieval/reranker.py — a real cross-encoder-style
-  relevance pass, not just metadata heuristics), then nudged by a cheap
-  metadata boost (customer's plan / entity-tag overlap).
+Why RRF instead of adding the scores: cosine similarity and BM25 are on
+different scales, so a weighted sum lets whichever is numerically larger win.
+RRF only looks at rank positions, so neither retriever dominates.
 """
 from __future__ import annotations
 
@@ -53,7 +36,7 @@ class HybridRetriever:
         self,
         query: str,
         top_k: int = 3,
-        category_filter: Optional[str] = None,
+        category_filter: Optional[str | list[str]] = None,
         entities: Optional[ExtractedEntities] = None,
     ) -> list[RetrievedChunk]:
         candidate_k = max(top_k * 4, 10)
@@ -64,13 +47,17 @@ class HybridRetriever:
         reranked = llm_rerank(self.llm, query, fused, top_n=min(len(fused), max(top_k * 3, 8)))
         reranked = metadata_boost(reranked, entities)
 
+        if isinstance(category_filter, str):
+            category_filter = [category_filter]
+        allowed = set(category_filter) if category_filter else None
+
         out: list[RetrievedChunk] = []
         seen_articles: set[str] = set()
         for chunk, score in reranked:
-            if category_filter and chunk["category"] != category_filter:
+            if allowed is not None and chunk["category"] not in allowed:
                 continue
             if chunk["article_id"] in seen_articles:
-                continue  # keep only the best-scoring chunk per article in the top-k
+                continue  # one chunk per article
             seen_articles.add(chunk["article_id"])
             out.append(
                 RetrievedChunk(
